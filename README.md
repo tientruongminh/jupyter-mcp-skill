@@ -1,18 +1,19 @@
 # Jupyter MCP Server Skill
 
-**Version:** 1.0.0  
+**Version:** 1.1.0 (LaTeX/PDF Extension)  
 **Created:** 2026-06-12  
-**Status:** Production-ready (60+ tools)  
-**Provider:** datalayer/jupyter-mcp-server
+**Updated:** 2026-06-15  
+**Status:** Production-ready (71+ tools)  
+**Provider:** datalayer/jupyter-mcp-server + LaTeX utilities
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![GitHub](https://img.shields.io/badge/GitHub-jupyter--mcp--skill-blue)](https://github.com/tientruongminh/jupyter-mcp-skill)
 
 ## Overview
 
-Control Jupyter Notebooks through Model Context Protocol (MCP), enabling AI agents to read, edit, and execute notebook cells programmatically.
+Control Jupyter Notebooks through Model Context Protocol (MCP), enabling AI agents to read, edit, and execute notebook cells programmatically. **Now with LaTeX/PDF export capabilities!**
 
-**60+ tools available:** Basic CRUD operations + advanced features for search, analytics, validation, refactoring, and more.
+**71+ tools available:** Basic CRUD operations + advanced features for search, analytics, validation, refactoring, and **LaTeX/PDF export**.
 
 ## Quick Links
 
@@ -20,7 +21,10 @@ Control Jupyter Notebooks through Model Context Protocol (MCP), enabling AI agen
 - [examples.md](./references/examples.md) — 10 usage examples
 - [tools.md](./references/tools.md) — Basic tools reference (20 tools)
 - [advanced-features.md](./references/advanced-features.md) — Extended tools reference (40+ tools)
+- [latex-pdf-extension.md](./references/latex-pdf-extension.md) — **NEW: LaTeX/PDF tools (11 tools)**
+- [latex-examples.md](./references/latex-examples.md) — **NEW: LaTeX usage examples**
 - [test-connection.sh](./scripts/test-connection.sh) — Connection test script
+- [setup-latex.sh](./scripts/setup-latex.sh) — **NEW: LaTeX environment setup**
 - [CONTRIBUTING.md](./CONTRIBUTING.md) — How to contribute
 - [CHANGELOG.md](./CHANGELOG.md) — Version history
 
@@ -75,6 +79,7 @@ JUPYTER_URL=http://localhost:8888 JUPYTER_TOKEN=test123 bash scripts/test-connec
 - 🛠️ **Templates**: Auto-generate DataFrame inspection, plots, error handling
 - 🔬 **Kernel Inspection**: List variables, check types, analyze dependencies
 - ⚙️ **Magic Commands**: %%timeit, %%prun, %%debug
+- 📄 **LaTeX & PDF Export** (NEW): Convert notebooks to academic papers, presentations, reports
 
 ### Agent Compatibility
 - 🤝 Works with Cursor, Codex, Claude Desktop, Windsurf, Claude Code

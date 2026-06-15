@@ -5,6 +5,57 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-06-15
+
+### Added - LaTeX & PDF Export Extension 📄
+
+#### New Tools (11 tools)
+- **`notebook_to_latex`** - Convert Jupyter notebooks to LaTeX source files
+- **`notebook_to_pdf`** - Direct notebook to PDF conversion (one-step)
+- **`compile_latex`** - Compile .tex files to PDF with multiple engines (pdflatex, xelatex, lualatex)
+- **`latex_validate`** - Validate LaTeX syntax before compilation
+- **`latex_edit`** - Edit LaTeX source files (find/replace, insert at line)
+- **`latex_create`** - Create new LaTeX documents from templates (article, report, book, beamer)
+- **`latex_insert_figure`** - Insert figures into LaTeX documents
+- **`latex_insert_table`** - Insert tables into LaTeX documents
+- **`pdf_merge`** - Merge multiple PDFs with optional bookmarks
+- **`pdf_extract_pages`** - Extract specific pages from PDFs
+- **`pdf_metadata`** - Get/set PDF metadata (title, author, subject, keywords)
+
+#### Documentation
+- Added `latex-pdf-extension.md` - Complete LaTeX/PDF tool reference
+- Added `latex-examples.md` - 7 practical usage examples
+- Updated SKILL.md with LaTeX tools section
+- Updated README.md with v1.1.0 features
+
+#### Scripts & Utilities
+- Added `setup-latex.sh` - Automated LaTeX environment setup script
+- Added `latex-utils.py` - Python utilities for LaTeX/PDF operations
+- LaTeX templates for article and beamer presentations
+
+#### Features
+- Support for multiple LaTeX engines (pdflatex, xelatex, lualatex)
+- Customizable document templates
+- Syntax highlighting in code cells
+- Automatic auxiliary file cleanup
+- Multi-run compilation for references and citations
+- PDF manipulation (merge, extract, metadata)
+- Template customization support
+
+#### Dependencies
+- `nbconvert` - Notebook conversion
+- `pypdf2` - PDF manipulation
+- `pylatex` - LaTeX generation
+- `texlive` or `mactex` - LaTeX distribution (system requirement)
+
+### Changed
+- Updated total tool count: 60+ → 71+
+- Updated README badges and feature list
+- Updated SKILL.md with LaTeX section
+- Version bump: 1.0.0 → 1.1.0
+
+---
+
 ## [1.0.0] - 2026-06-12
 
 ### Added
@@ -45,6 +96,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - .gitignore for Python/Jupyter
 - Git repository initialization
 - GitHub repository created
+- CHANGELOG.md
+- CONTRIBUTING.md
 
 ### Security
 - Token protection guidelines
@@ -57,16 +110,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Environment variable validation
 - Clear error messages
 
+---
+
 ## [Unreleased]
 
-### Planned
-- ClawHub publication
-- Video/GIF demos
-- Integration tests
-- CI/CD pipeline
-- Notebook templates
-- VS Code snippets
+### Planned for v1.2.0
+- Interactive notebook widgets support
+- Real-time collaboration features
+- Notebook diffing and merging
+- Version control integration
+- Custom nbconvert exporters
 
 ---
 
+[1.1.0]: https://github.com/tientruongminh/jupyter-mcp-skill/releases/tag/v1.1.0
 [1.0.0]: https://github.com/tientruongminh/jupyter-mcp-skill/releases/tag/v1.0.0

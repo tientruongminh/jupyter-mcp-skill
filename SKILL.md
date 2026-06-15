@@ -9,6 +9,8 @@ Use this skill when:
 - You want to read/edit/execute notebook cells programmatically
 - You need real-time notebook manipulation without manual conversion
 - Working with data science workflows requiring notebook interaction
+- **Converting notebooks to LaTeX/PDF** (NEW)
+- **Creating academic papers and presentations from notebooks** (NEW)
 
 **NOT for:**
 - Simple notebook → script conversion (use jupytext/nbconvert directly)
@@ -171,6 +173,19 @@ RUNTIME_TOKEN=token2                    # Separate runtime token (if different)
 - `execute_section` — Execute all cells in a section
 - `insert_section_header` — Insert markdown section header
 
+**LaTeX & PDF Export (NEW)** 📄
+- `notebook_to_latex` — Convert notebook to LaTeX source
+- `notebook_to_pdf` — Direct notebook to PDF export
+- `compile_latex` — Compile .tex file to PDF
+- `latex_validate` — Validate LaTeX syntax
+- `latex_edit` — Edit LaTeX source files
+- `latex_create` — Create new LaTeX document from template
+- `latex_insert_figure` — Insert figures into LaTeX
+- `latex_insert_table` — Insert tables into LaTeX
+- `pdf_merge` — Merge multiple PDFs
+- `pdf_extract_pages` — Extract pages from PDF
+- `pdf_metadata` — Get/set PDF metadata
+
 ### JupyterLab Integration (when enabled)
 - `notebook_run-all-cells` — Execute all cells sequentially
 - `notebook_get-selected-cell` — Get currently selected cell info
@@ -183,6 +198,7 @@ RUNTIME_TOKEN=token2                    # Separate runtime token (if different)
 
 - **Basic Tools:** See [tools.md](./references/tools.md) for complete API reference
 - **Advanced Features:** See [advanced-features.md](./references/advanced-features.md) for extended tools (40+ additional tools)
+- **LaTeX & PDF Export:** See [latex-pdf-extension.md](./references/latex-pdf-extension.md) for LaTeX/PDF tools (11 additional tools)
 
 ## Usage Pattern
 
@@ -337,6 +353,7 @@ uvx jupyter-mcp-server@latest
 
 ---
 
-**Status:** Production-ready (60+ tools available)  
+**Status:** Production-ready (71+ tools available)  
 **Maintainer:** Datalayer  
-**Last Updated:** 2026-06-12
+**Extensions:** LaTeX/PDF Export (v1.1.0)  
+**Last Updated:** 2026-06-15
