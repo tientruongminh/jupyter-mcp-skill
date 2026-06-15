@@ -5,6 +5,87 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-06-15
+
+### Added - Professional Design Templates 🎨
+
+#### New Tools (2 tools)
+- **`apply_design_template`** - Apply professional design templates to LaTeX documents
+- **`get_design_templates`** - List available design templates
+
+#### Design Templates (5 templates integrated)
+- **beamer-semantic** - Beamer presentation with semantic color system
+  - WCAG AA compliant colors (contrast ratio ≥ 4.5:1)
+  - Colorblind-safe palette (blue+orange, not red+green)
+  - 15 hard rules: 16:9 aspect ratio, 10pt font, max 2 colored boxes per slide
+  - Telegraphic style guidelines
+- **ieee-paper** - IEEE conference paper template
+  - IEEEtran document class
+  - Standard packages for academic papers
+- **acm-paper** - ACM conference paper template
+  - acmart document class
+  - Booktabs for professional tables
+- **technical-report** - Technical report with fancy headers (latex-studio)
+  - Custom color scheme (deep blue + neutral gray)
+  - Fancy headers with fancyhdr
+  - Colored table support
+- **moderncv** - Modern CV/Resume template (latex-writer)
+  - 4 styles: banking, casual, classic, oldstyle
+  - 7 color schemes: blue, orange, green, red, purple, grey, black
+
+#### Documentation
+- Added `latex-design-guide.md` (16.8KB) - Comprehensive design guide
+  - Typography rules (font sizes, families, hierarchy)
+  - Color systems (semantic colors, professional schemes, WCAG compliance)
+  - Layout principles (geometry, columns, headers/footers)
+  - Content density rules (box overflow prevention, telegraphic style)
+  - Professional templates (IEEE/ACM, technical reports, beamer, moderncv)
+  - Tables & figures best practices
+  - Math typesetting guidelines
+  - Code & algorithms formatting
+  - References & citations
+  - Compilation workflow
+  - Design review checklist
+  - Template selection matrix
+  - Common pitfalls & fixes
+
+#### Design Principles Integrated
+From **beamer-slide** skill:
+- 15 hard rules for presentation design
+- Semantic color system (positive/negative/emphasis/neutral)
+- Typography hierarchy enforcement
+- Box overflow prevention guidelines
+- Visual hierarchy standards
+- WCAG AA compliance requirements
+
+From **latex-writer** skill:
+- Professional templates (IEEE, ACM, Springer, Elsevier)
+- CV/Resume templates (moderncv, altacv)
+- Chinese support (CTeX)
+- Custom .cls import capability
+
+From **latex-studio** skill:
+- Professional color schemes
+- Fancy headers & footers
+- Styled tables with colored headers
+- Complete document structure
+
+#### Python Utilities Enhanced
+- `latex-utils.py` updated with:
+  - `DESIGN_TEMPLATES` dictionary (5 templates)
+  - `apply_design_template()` function
+  - `get_design_templates()` function
+  - Enhanced CLI with `apply_design` and `list_templates` commands
+
+### Changed
+- Updated total tool count: 71+ → 73+
+- Updated README with design template features
+- Updated SKILL.md with new tools
+- Version bump: 1.1.0 → 1.2.0
+- Enhanced `pdf_metadata()` to support setting metadata (not just reading)
+
+---
+
 ## [1.1.0] - 2026-06-15
 
 ### Added - LaTeX & PDF Export Extension 📄
@@ -114,14 +195,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Planned for v1.2.0
+### Planned for v1.3.0
 - Interactive notebook widgets support
 - Real-time collaboration features
 - Notebook diffing and merging
 - Version control integration
 - Custom nbconvert exporters
+- Additional design templates (Springer, Elsevier, Nature)
 
 ---
 
+[1.2.0]: https://github.com/tientruongminh/jupyter-mcp-skill/releases/tag/v1.2.0
 [1.1.0]: https://github.com/tientruongminh/jupyter-mcp-skill/releases/tag/v1.1.0
 [1.0.0]: https://github.com/tientruongminh/jupyter-mcp-skill/releases/tag/v1.0.0

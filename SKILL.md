@@ -173,7 +173,7 @@ RUNTIME_TOKEN=token2                    # Separate runtime token (if different)
 - `execute_section` — Execute all cells in a section
 - `insert_section_header` — Insert markdown section header
 
-**LaTeX & PDF Export (NEW)** 📄
+## LaTeX & PDF Export (NEW) 📄
 - `notebook_to_latex` — Convert notebook to LaTeX source
 - `notebook_to_pdf` — Direct notebook to PDF export
 - `compile_latex` — Compile .tex file to PDF
@@ -185,6 +185,8 @@ RUNTIME_TOKEN=token2                    # Separate runtime token (if different)
 - `pdf_merge` — Merge multiple PDFs
 - `pdf_extract_pages` — Extract pages from PDF
 - `pdf_metadata` — Get/set PDF metadata
+- `apply_design_template` — **NEW: Apply professional design templates** (beamer-semantic, ieee-paper, technical-report)
+- `get_design_templates` — **NEW: List available design templates**
 
 ### JupyterLab Integration (when enabled)
 - `notebook_run-all-cells` — Execute all cells sequentially
@@ -198,7 +200,8 @@ RUNTIME_TOKEN=token2                    # Separate runtime token (if different)
 
 - **Basic Tools:** See [tools.md](./references/tools.md) for complete API reference
 - **Advanced Features:** See [advanced-features.md](./references/advanced-features.md) for extended tools (40+ additional tools)
-- **LaTeX & PDF Export:** See [latex-pdf-extension.md](./references/latex-pdf-extension.md) for LaTeX/PDF tools (11 additional tools)
+- **LaTeX & PDF Export:** See [latex-pdf-extension.md](./references/latex-pdf-extension.md) for LaTeX/PDF tools (13 tools)
+- **LaTeX Design Guide:** See [latex-design-guide.md](./references/latex-design-guide.md) for professional typography & styling (NEW)
 
 ## Usage Pattern
 
@@ -353,7 +356,7 @@ uvx jupyter-mcp-server@latest
 
 ---
 
-**Status:** Production-ready (71+ tools available)  
+**Status:** Production-ready (73+ tools available)  
 **Maintainer:** Datalayer  
-**Extensions:** LaTeX/PDF Export (v1.1.0)  
+**Extensions:** LaTeX/PDF Export (v1.2.0) + Professional Design Templates  
 **Last Updated:** 2026-06-15
