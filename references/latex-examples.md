@@ -1,302 +1,169 @@
-# Example: Notebook to PDF Academic Paper
+# LaTeX & PDF — Worked Examples
 
-## Scenario
-Convert a Jupyter notebook data analysis to a publication-ready PDF paper.
-
-```python
-# 1. Convert notebook to LaTeX
-result = notebook_to_latex(
-    notebook_path="data_analysis.ipynb",
-    output_path="paper.tex",
-    template="article",
-    include_code=True,
-    include_output=True,
-    syntax_highlighting=True
-)
-
-# 2. Edit LaTeX to add custom packages and formatting
-latex_edit(
-    tex_path="paper.tex",
-    find="\\documentclass{article}",
-    replace="\\documentclass[11pt,a4paper]{article}\n\\usepackage{natbib}\n\\usepackage{algorithm}\n\\usepackage{algorithmic}"
-)
-
-# 3. Insert a figure from notebook output
-latex_insert_figure(
-    tex_path="paper.tex",
-    image_path="results_plot.png",
-    caption="Experimental results showing model performance",
-    label="fig:results",
-    width="0.8\\textwidth",
-    position="top"
-)
-
-# 4. Insert results table
-data = [
-    ["Model", "Accuracy", "F1-Score"],
-    ["Baseline", "0.85", "0.83"],
-    ["Proposed", "0.92", "0.90"]
-]
-
-latex_insert_table(
-    tex_path="paper.tex",
-    data=data,
-    caption="Model performance comparison",
-    label="tab:results",
-    header_row=True
-)
-
-# 5. Compile to PDF (run twice for references)
-pdf_result = compile_latex(
-    tex_path="paper.tex",
-    engine="pdflatex",
-    clean_aux=True,
-    runs=2
-)
-
-print(f"✅ PDF generated: {pdf_result['pdf_path']}")
-print(f"   Size: {pdf_result['size_kb']} KB")
-print(f"   Pages: {pdf_result['pages']}")
-```
+Tool calls are shown in Python-like syntax. Arguments are keywords, and paths are Jupyter paths.
+`engine` is left at `"auto"`, which picks tectonic → xelatex → lualatex → pdflatex, whichever is installed first.
+Tool reference: [latex-pdf-extension.md](latex-pdf-extension.md).
 
 ---
 
-# Example: Create Research Presentation
-
-## Scenario
-Create a Beamer presentation from notebook sections.
+## 1. Notebook → PDF in one step
 
 ```python
-# 1. Create beamer template
-latex_create(
-    output_path="presentation.tex",
-    template="beamer",
-    title="Deep Learning for Time Series",
-    author="Research Team",
-    packages=["graphicx", "amsmath", "tikz"]
-)
+r = notebook_to_pdf(notebook_path="analysis.ipynb", output_path="out/analysis.pdf",
+                    template="article", title="Báo cáo phân tích", author="Nhóm dữ liệu")
 
-# 2. Extract sections from notebook
-notebook = read_notebook("research.ipynb")
-sections = list_sections()
-
-# 3. Convert each section to a slide
-for section in sections["sections"]:
-    cells = get_section_cells(section=section["title"])
-    
-    # Create frame for each section
-    slide_content = f"\\begin{{frame}}\n\\frametitle{{{section['title']}}}\n"
-    
-    for cell_idx in cells["cell_indices"]:
-        cell = read_cell(index=cell_idx)
-        
-        if cell["type"] == "markdown":
-            slide_content += cell["source"] + "\n"
-        elif cell["type"] == "code":
-            # Include code as listing
-            slide_content += f"\\begin{{lstlisting}}[language=Python]\n{cell['source']}\n\\end{{lstlisting}}\n"
-    
-    slide_content += "\\end{frame}\n\n"
-    
-    latex_edit(
-        tex_path="presentation.tex",
-        insert_text=slide_content
-    )
-
-# 4. Compile presentation
-compile_latex(
-    tex_path="presentation.tex",
-    engine="pdflatex"
-)
-```
-
----
-
-# Example: Merge Multiple Notebook Reports
-
-## Scenario
-Create a comprehensive report from multiple analysis notebooks.
-
-```python
-# Individual notebooks for different analyses
-notebooks = [
-    {"path": "01_introduction.ipynb", "title": "Introduction"},
-    {"path": "02_data_prep.ipynb", "title": "Data Preparation"},
-    {"path": "03_eda.ipynb", "title": "Exploratory Analysis"},
-    {"path": "04_modeling.ipynb", "title": "Model Training"},
-    {"path": "05_results.ipynb", "title": "Results & Discussion"}
-]
-
-pdfs = []
-
-# Convert each notebook to PDF
-for nb in notebooks:
-    result = notebook_to_pdf(
-        notebook_path=nb["path"],
-        template="article",
-        engine="pdflatex"
-    )
-    
-    if result["success"]:
-        pdfs.append(result["pdf_path"])
-        print(f"✅ {nb['title']}: {result['size_kb']} KB")
-
-# Merge all PDFs with bookmarks
-final_report = pdf_merge(
-    pdf_paths=pdfs,
-    output_path="comprehensive_report.pdf",
-    bookmarks=[nb["title"] for nb in notebooks]
-)
-
-print(f"\n📚 Final report: {final_report['output_path']}")
-print(f"   Total pages: {final_report['total_pages']}")
-print(f"   Size: {final_report['size_kb']} KB")
-```
-
----
-
-# Example: Quick PDF Export with Custom Styling
-
-## Scenario
-Export notebook to PDF with custom paper size and layout.
-
-```python
-# One-step conversion with options
-result = notebook_to_pdf(
-    notebook_path="analysis.ipynb",
-    output_path="report.pdf",
-    template="article",
-    engine="xelatex",  # Better for Unicode
-    include_code=True,
-    paper_size="a4"
-)
-
-if result["success"]:
-    print(f"✅ PDF exported successfully")
-    print(f"   Path: {result['pdf_path']}")
-    print(f"   Pages: {result['pages']}")
-    print(f"   Compile time: {result['compile_time_ms']}ms")
+if r["success"]:
+    print(r["pdf_path"], r["pages"], "pages,", r["size_kb"], "KB via", r["engine"])
+    for w in r["warnings"]:            # overfull boxes, skipped SVG outputs, missing glyphs …
+        print("warning:", w)
 else:
-    print(f"❌ Error: {result['error']}")
+    for e in r["errors"]:              # [{"message": ..., "line": ...}]
+        print(f"line {e['line']}: {e['message']}")
+    print(r["log_tail"])
+    # r["tex_path"] was saved: fix it with latex_edit, then compile_latex (example 3)
 ```
+
+- Code-free report for readers: `include_code=False`.
+- Code only, no outputs: `include_output=False`.
+- Hide single cells: tag them `remove-cell`, `remove-input` or `remove-output`.
+- Keep the `.tex` and images next to the PDF: `keep_tex=True`.
 
 ---
 
-# Example: Extract and Reorganize PDF Pages
-
-## Scenario
-Extract specific pages from a generated PDF.
+## 2. Academic paper: convert, edit, add figure and table, compile
 
 ```python
-# Generate full report
-full_pdf = notebook_to_pdf("full_analysis.ipynb")
+t = notebook_to_latex(notebook_path="data_analysis.ipynb", output_path="paper/paper.tex",
+                      template="ieee-paper", title="Forecasting Demand with Gradient Boosting")
+# t["assets"] -> ["paper/paper_files/output_4_0.png", ...]; t["sections"] -> headings
 
-# Extract only results section (pages 10-15)
-pdf_extract_pages(
-    pdf_path=full_pdf["pdf_path"],
-    pages=[10, 11, 12, 13, 14, 15],
-    output_path="results_only.pdf"
-)
+# Add packages after \documentclass (regex so any class options match)
+latex_edit(tex_path="paper/paper.tex",
+           find=r"(\\documentclass(\[[^\]]*\])?\{[^}]*\})",
+           replace=r"\1\n\\usepackage{natbib}", regex=True, count=1)
 
-# Get metadata
-metadata = pdf_metadata("results_only.pdf")
-print(f"Extracted {metadata['pages']} pages")
+latex_insert_figure(tex_path="paper/paper.tex", image_path="paper/figures/results.png",
+                    caption="Model performance over time", label="fig:results",
+                    width="\\linewidth", position="top", after_marker="\\section{Results}")
+
+latex_insert_table(tex_path="paper/paper.tex",
+                   data=[["Model", "Accuracy", "F1"],
+                         ["Baseline", 0.85, 0.83],
+                         ["Proposed", 0.92, 0.90]],
+                   caption="Model comparison", label="tab:results")   # numbers right-aligned
+
+v = latex_validate(tex_path="paper/paper.tex")
+if not v["valid"]:
+    print(v["errors"], v["missing_packages"])
+
+pdf = compile_latex(tex_path="paper/paper.tex")    # writes paper/paper.pdf
 ```
+
+`image_path` is relative to the Jupyter root. The tool rewrites it relative to the `.tex` directory, so the result here is `figures/results.png`.
 
 ---
 
-# Example: Validate LaTeX Before Compilation
-
-## Scenario
-Check LaTeX syntax to catch errors early.
+## 3. Fix a failed compile
 
 ```python
-# Convert notebook to LaTeX
-latex_result = notebook_to_latex("notebook.ipynb")
-
-# Validate syntax
-validation = latex_validate(tex_path=latex_result["latex_path"])
-
-if validation["valid"]:
-    print("✅ LaTeX syntax valid")
-    
-    # Safe to compile
-    pdf_result = compile_latex(
-        tex_path=latex_result["latex_path"],
-        engine="pdflatex"
-    )
-else:
-    print("❌ LaTeX errors found:")
-    for error in validation["errors"]:
-        print(f"   Line {error['line']}: {error['message']}")
-    
-    if validation["missing_packages"]:
-        print("\n📦 Missing packages:")
-        for pkg in validation["missing_packages"]:
-            print(f"   - {pkg}")
+r = compile_latex(tex_path="report.tex")
+if not r["success"]:
+    e = r["errors"][0]                      # e.g. {"message": "Undefined control sequence.", "line": 57}
+    latex_edit(tex_path="report.tex", delete_lines=str(e["line"]))       # or find/replace
+    if r["missing_packages"]:
+        print("install or remove:", r["missing_packages"])
+    r = compile_latex(tex_path="report.tex")
 ```
+
+To see the full log, call `compile_latex(..., clean_aux=False)`. This copies `report.log` (when the engine writes one) and `.aux` next to the `.tex`.
+
+To check a file without writing anything, use `latex_validate(tex_path="report.tex", compile_check=True)`. It compiles in a temporary directory and merges the compiler's errors into `errors`.
 
 ---
 
-# Example: Automated Report Pipeline
-
-## Scenario
-Complete automated workflow from notebook to final PDF.
+## 4. Presentation from a notebook
 
 ```python
-def generate_report(notebook_path: str) -> dict:
-    """Complete notebook → PDF pipeline with validation."""
-    
-    print(f"📓 Processing {notebook_path}...")
-    
-    # Step 1: Validate notebook
-    validation = validate_notebook(path=notebook_path)
-    if not validation["valid"]:
-        return {"success": False, "error": "Invalid notebook", "issues": validation["issues"]}
-    
-    # Step 2: Execute all cells
-    execute_section(section="all")
-    
-    # Step 3: Convert to LaTeX
-    latex_result = notebook_to_latex(
-        notebook_path=notebook_path,
-        template="article"
-    )
-    
-    if not latex_result["success"]:
-        return latex_result
-    
-    # Step 4: Validate LaTeX
-    latex_validation = latex_validate(tex_path=latex_result["latex_path"])
-    if not latex_validation["valid"]:
-        return {"success": False, "error": "Invalid LaTeX", "issues": latex_validation["errors"]}
-    
-    # Step 5: Compile to PDF
-    pdf_result = compile_latex(
-        tex_path=latex_result["latex_path"],
-        engine="pdflatex",
-        runs=2
-    )
-    
-    # Step 6: Add metadata
-    if pdf_result["success"]:
-        pdf_metadata(
-            pdf_path=pdf_result["pdf_path"],
-            title="Analysis Report",
-            author="Data Science Team",
-            subject="Data Analysis"
-        )
-    
-    return pdf_result
+# Every "#"/"##" heading becomes a frame; code and outputs go on the frame.
+notebook_to_pdf(notebook_path="research.ipynb", output_path="talk.pdf",
+                template="beamer-semantic", include_code=False, title="Deep Learning for Time Series")
+```
 
-# Use the pipeline
-result = generate_report("my_analysis.ipynb")
-print(json.dumps(result, indent=2))
+Or build the slides by hand:
+
+```python
+latex_create(output_path="talk/talk.tex", template="beamer",
+             title="Deep Learning for Time Series", author="Research Team")
+apply_design_template(tex_path="talk/talk.tex", template="beamer-semantic",
+                      options={"colors": {"positive": "1F4E79"}})         # safe to re-run
+latex_insert_figure(tex_path="talk/talk.tex", image_path="talk/loss.png",
+                    caption="Training loss")                               # a new frame titled "Training loss"
+latex_insert_table(tex_path="talk/talk.tex", data=[["Metric", "Value"], ["MAE", 1.23]],
+                   caption="Results")
+compile_latex(tex_path="talk/talk.tex")
 ```
 
 ---
 
-**See also:**
-- [latex-pdf-extension.md](./latex-pdf-extension.md) for complete tool reference
-- [setup-latex.sh](../scripts/setup-latex.sh) for environment setup
-- [latex-utils.py](../scripts/latex-utils.py) for Python utilities
+## 5. Merge several notebooks into one report
+
+```python
+parts = [("01_intro.ipynb", "Introduction"), ("02_eda.ipynb", "Exploratory analysis"),
+         ("03_model.ipynb", "Modelling"), ("04_results.ipynb", "Results")]
+pdfs, names = [], []
+for path, name in parts:
+    r = notebook_to_pdf(notebook_path=path, output_path=f"build/{path[:-6]}.pdf")
+    if r["success"]:
+        pdfs.append(r["pdf_path"]); names.append(name)
+    else:
+        print(path, r["errors"][:3])
+
+m = pdf_merge(pdf_paths=pdfs, output_path="build/report.pdf", bookmarks=names)
+pdf_metadata(pdf_path=m["output_path"], title="Quarterly analysis",
+             author="Data team", keywords=["sales", "forecast"])
+print(m["total_pages"], "pages,", m["size_kb"], "KB")
+```
+
+---
+
+## 6. Extract pages, read metadata
+
+```python
+pdf_extract_pages(pdf_path="build/report.pdf", pages="1,10-15,-1", output_path="build/summary.pdf")
+info = pdf_metadata(pdf_path="build/summary.pdf")      # read-only: no fields given
+print(info["pages"], info["title"], info["producer"])
+```
+
+`pages` is 1-based. `-1` means the last page. Order and repeats are kept, so `"3,1"` puts page 3 first.
+
+---
+
+## 7. Vietnamese and other non-Latin text
+
+`tectonic`, `xelatex` and `lualatex` load `fontspec`, so Vietnamese works without extra setup. With `pdflatex`, add `vntex`, or better, install tectonic.
+
+If a template's font lacks a glyph, the compile still succeeds, but `warnings` contains:
+
+```
+Font Inconsolatazi4-Regular.otf has no glyph for: ế ớ (characters dropped; choose another font)
+```
+
+This happens with `acm-paper`, whose monospace font (Inconsolata) is used for code. Fix it by switching to Latin Modern Mono, which ships with every TeX distribution and covers Vietnamese:
+
+```python
+latex_edit(tex_path="paper.tex", find="\\begin{document}",
+           replace="\\setmonofont{Latin Modern Mono}\n\\begin{document}", count=1)
+```
+
+---
+
+## 8. Same thing from the shell
+
+```bash
+scripts/latex-utils.py to-pdf analysis.ipynb -o out/analysis.pdf --template report
+scripts/latex-utils.py validate out/analysis.tex
+scripts/latex-utils.py merge a.pdf b.pdf -o all.pdf --bookmarks "Part A" "Part B"
+scripts/latex-utils.py extract all.pdf --pages 1-3,7 -o part.pdf
+```
+
+**See also:** [latex-pdf-extension.md](latex-pdf-extension.md) (tool reference, install, remote servers) · [latex-design-guide.md](latex-design-guide.md) (design rules) · [latex-utils.py](../scripts/latex-utils.py) (CLI)

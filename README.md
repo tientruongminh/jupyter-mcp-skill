@@ -1,49 +1,38 @@
-# Jupyter MCP Server Skill
+# Jupyter MCP Skill
 
-**Version:** 1.2.0 (Professional Design Templates)  
-**Created:** 2026-06-12  
-**Updated:** 2026-06-15  
-**Status:** Production-ready (73+ tools)  
-**Provider:** datalayer/jupyter-mcp-server + LaTeX utilities + Design templates
+**Version:** 2.0.0
+**Status:** 80 working tools across two MCP servers, covered by tests
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![GitHub](https://img.shields.io/badge/GitHub-jupyter--mcp--skill-blue)](https://github.com/tientruongminh/jupyter-mcp-skill)
 
 ## Overview
 
-Control Jupyter Notebooks through Model Context Protocol (MCP), enabling AI agents to read, edit, and execute notebook cells programmatically. **Now with LaTeX/PDF export capabilities and professional design templates!**
+This skill lets an AI agent read, edit, run, analyse and export Jupyter notebooks through the Model Context Protocol (MCP). It uses two servers together:
 
-**73+ tools available:** Basic CRUD operations + advanced features for search, analytics, validation, refactoring, **LaTeX/PDF export**, and **professional design templates**.
+| Server | Tools | What it gives the agent |
+|--------|------:|-------------------------|
+| [`jupyter-mcp-server`](https://github.com/datalayer/jupyter-mcp-server) (Datalayer, upstream) | 19 | Open notebooks; read, insert, edit, move, delete and run cells; run code in the kernel |
+| **`jupyter-mcp-extras`** (this repo, `src/jupyter_mcp_extras`) | 61 | Edit history and rollback, search, variable dependencies, batch runs and edits, output and DataFrame extraction, annotations and flags, timing and memory, kernel variable inspection, validation, reproducibility checks, run comparison and baselines, timeit/profile/debug, refactoring, sections, LaTeX/PDF export |
 
-## Quick Links
+Both servers connect to the same Jupyter server and share the notebook's kernel. That kernel is the session `/api/sessions` binds to the notebook path. A variable defined by one server's `execute_cell` is visible to the other server's `get_variable_info`.
 
-- [SKILL.md](./SKILL.md) — Full documentation
-- [examples.md](./references/examples.md) — 10 usage examples
-- [tools.md](./references/tools.md) — Basic tools reference (20 tools)
-- [advanced-features.md](./references/advanced-features.md) — Extended tools reference (40+ tools)
-- [latex-pdf-extension.md](./references/latex-pdf-extension.md) — LaTeX/PDF tools (13 tools)
-- [latex-design-guide.md](./references/latex-design-guide.md) — **NEW: Professional typography & design templates**
-- [latex-examples.md](./references/latex-examples.md) — LaTeX usage examples
-- [test-connection.sh](./scripts/test-connection.sh) — Connection test script
-- [setup-latex.sh](./scripts/setup-latex.sh) — LaTeX environment setup
-- [CONTRIBUTING.md](./CONTRIBUTING.md) — How to contribute
-- [CHANGELOG.md](./CHANGELOG.md) — Version history
+`jupyter-mcp-extras` also runs **without a Jupyter server**. In that mode it works on `.ipynb` files on disk and starts its own local kernel for each notebook.
 
 ## Quick Start
 
 ```bash
-# 1. Install dependencies
-pip install jupyterlab==4.4.1 jupyter-collaboration==4.0.2 jupyter-mcp-tools>=0.1.4 ipykernel pycrdt
+# 1. Jupyter with real-time collaboration (live edits show up in open browser tabs)
+pip install jupyterlab jupyter-collaboration ipykernel
+jupyter lab --port 8888 --IdentityProvider.token MY_TOKEN
 
-# 2. Start Jupyter
-jupyter lab --port 8888 --IdentityProvider.token test123
+# 2. Check the connection
+JUPYTER_URL=http://localhost:8888 JUPYTER_TOKEN=MY_TOKEN bash scripts/test-connection.sh
+```
 
-# 3. Test connection
-cd ~/.openclaw/skills/jupyter-mcp
-JUPYTER_URL=http://localhost:8888 JUPYTER_TOKEN=test123 bash scripts/test-connection.sh
+Register both servers in the MCP client (Claude Code, Claude Desktop, Cursor, Codex, Windsurf):
 
-# 4. Configure MCP client (e.g., Cursor/Codex)
-# Add to client config:
+```json
 {
   "mcpServers": {
     "jupyter": {
@@ -51,157 +40,90 @@ JUPYTER_URL=http://localhost:8888 JUPYTER_TOKEN=test123 bash scripts/test-connec
       "args": ["jupyter-mcp-server@latest"],
       "env": {
         "JUPYTER_URL": "http://localhost:8888",
-        "JUPYTER_TOKEN": "test123",
+        "JUPYTER_TOKEN": "MY_TOKEN",
         "ALLOW_IMG_OUTPUT": "true"
+      }
+    },
+    "jupyter-extras": {
+      "command": "uvx",
+      "args": [
+        "--from", "jupyter-mcp-extras[remote] @ git+https://github.com/tientruongminh/jupyter-mcp-skill",
+        "jupyter-mcp-extras"
+      ],
+      "env": {
+        "JUPYTER_URL": "http://localhost:8888",
+        "JUPYTER_TOKEN": "MY_TOKEN"
       }
     }
   }
 }
 ```
 
-## Key Features
+For Claude Code:
 
-### Basic Operations (20 tools)
-- ⚡ Real-time notebook control
-- 🔁 Smart cell execution with error feedback
-- 🧠 Context-aware operations
-- 📊 Multimodal output support (images, plots)
-- 📚 Multi-notebook management
-- 🎨 JupyterLab integration
-
-### Advanced Features (40+ tools)
-- 🔍 **Smart Search**: Find cells by pattern, errors, outputs, variables
-- 📈 **Analytics**: Execution time, memory usage, performance profiling
-- ✅ **Validation**: Check reproducibility, undefined variables, execution order
-- 🔄 **Refactoring**: Extract functions, merge/split cells, batch edits
-- 📝 **Annotations**: Flag cells, add TODOs, track changes
-- 🧪 **Testing**: Output baselines, regression testing, comparison
-- 🎯 **Section Management**: Work with markdown sections
-- 🛠️ **Templates**: Auto-generate DataFrame inspection, plots, error handling
-- 🔬 **Kernel Inspection**: List variables, check types, analyze dependencies
-- ⚙️ **Magic Commands**: %%timeit, %%prun, %%debug
-- 📄 **LaTeX & PDF Export**: Convert notebooks to academic papers, presentations, reports
-- 🎨 **Professional Design Templates** (NEW): Apply beamer-semantic, IEEE/ACM, technical-report styling
-
-### Agent Compatibility
-- 🤝 Works with Cursor, Codex, Claude Desktop, Windsurf, Claude Code
-- 🚀 OpenClaw integration via sessions_spawn
-- 🔌 Standard MCP protocol
-
-## Main Tools
-
-### Basic Operations
-**Notebook Lifecycle**
-- `use_notebook` — Open/create/switch notebooks
-- `list_notebooks` — See all available notebooks
-- `read_notebook` — Read all cells
-
-**Cell Operations**
-- `read_cell` — Read specific cell
-- `insert_cell` — Add new cell
-- `edit_cell_source` — Surgical edits
-- `execute_cell` — Run cell and get outputs
-- `insert_execute_code_cell` — Add + run in one step
-
-**File & Kernel**
-- `list_files` — Browse Jupyter filesystem
-- `list_kernels` — See available kernels
-- `restart_notebook` — Restart kernel
-
-### Advanced Features
-**Smart Analysis**
-- `find_cells` — Search by pattern/errors/outputs
-- `get_cell_dependencies` — Analyze variable flow
-- `validate_notebook` — Check for issues
-- `check_reproducibility` — Test clean execution
-
-**Performance & Debugging**
-- `get_slowest_cells` — Find bottlenecks
-- `timeit_cell` — Benchmark execution
-- `profile_cell` — Profile performance
-- `get_cell_memory_usage` — Memory analysis
-
-**Productivity**
-- `annotate_cell` — Add notes/TODOs
-- `flag_cell` — Mark for review
-- `extract_to_function` — Refactor to functions
-- `batch_edit_cells` — Edit multiple cells
-- `execute_section` — Run entire sections
-
-**Templates & Helpers**
-- `insert_dataframe_inspect_cell` — Auto DataFrame inspection
-- `insert_plot_cell` — Auto visualization code
-- `insert_cell_after_imports` — Smart positioning
-- `insert_error_handling_cell` — Wrap in try/except
-
-**Testing & Validation**
-- `compare_cell_outputs` — Compare runs
-- `save_cell_output_baseline` — Regression testing
-- `check_cell_variables` — Catch undefined vars
-
-See [advanced-features.md](./references/advanced-features.md) for complete documentation.
-
-## Usage with OpenClaw
-
-```python
-# Spawn Codex agent with Jupyter MCP access
-sessions_spawn(
-    runtime="acp",
-    task="""
-You have access to Jupyter via MCP.
-
-Fix the bug in notebooks/analysis.ipynb cell 5:
-1. Read the notebook
-2. Find the NameError
-3. Fix it
-4. Execute to verify
-    """,
-    mode="run",
-    agentId="codex"
-)
+```bash
+claude mcp add jupyter-extras -e JUPYTER_URL=http://localhost:8888 -e JUPYTER_TOKEN=MY_TOKEN -- \
+  uvx --from "jupyter-mcp-extras[remote] @ git+https://github.com/tientruongminh/jupyter-mcp-skill" jupyter-mcp-extras
 ```
 
-## Environment Variables
+To use files only, with no Jupyter server, leave `JUPYTER_URL` unset and set `JUPYTER_MCP_EXTRAS_ROOT` to the folder that holds the notebooks.
 
-Required:
-- `JUPYTER_URL` — Jupyter server URL (e.g., http://localhost:8888)
-- `JUPYTER_TOKEN` — Authentication token
+## jupyter-mcp-extras configuration
 
-Optional:
-- `DOCUMENT_ID` — Default notebook path
-- `ALLOW_IMG_OUTPUT` — Enable image outputs (default: true)
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `JUPYTER_URL`, `JUPYTER_TOKEN` | unset (= local file mode) | Jupyter server for both documents and kernels |
+| `DOCUMENT_URL` / `DOCUMENT_TOKEN`, `RUNTIME_URL` / `RUNTIME_TOKEN` | `JUPYTER_URL` / `JUPYTER_TOKEN` | Separate document and kernel servers, the same as in jupyter-mcp-server |
+| `DOCUMENT_ID` | unset | Default notebook path |
+| `JUPYTER_MCP_EXTRAS_ROOT` | current directory | Notebook folder in local file mode |
+| `JUPYTER_MCP_EXTRAS_RTC` | `auto` | `auto`: edit through real-time collaboration when the server has it, otherwise use the Contents API; `on`: require RTC; `off`: always use the Contents API |
+| `JUPYTER_MCP_EXTRAS_KERNEL` | `python3` | Kernel used when a notebook has no kernelspec |
+| `JUPYTER_MCP_EXTRAS_STATE_DIR` | `~/.local/state/jupyter-mcp-extras` | Edit history, recorded runs and output baselines |
+| `JUPYTER_MCP_EXTRAS_MAX_OUTPUT_CHARS` | `20000` | Size limit for text returned by a tool |
 
-## Security Notes
+Command-line options: `--transport stdio|sse|streamable-http`, `--host`, `--port` (4041), `--list-tools`, `--version`.
 
-⚠️ **Arbitrary code execution** — Agents can run any Python code in your kernel  
-⚠️ **User consent required** — Review agent actions before execution  
-⚠️ **Token protection** — Never expose JUPYTER_TOKEN in logs/commits
+## Tool reference
+
+- [tools.md](./references/tools.md) — the 19 upstream jupyter-mcp-server tools
+- [advanced-features.md](./references/advanced-features.md) — the 48 notebook tools in jupyter-mcp-extras
+- [latex-pdf-extension.md](./references/latex-pdf-extension.md) — the 13 LaTeX/PDF tools in jupyter-mcp-extras
+- [latex-design-guide.md](./references/latex-design-guide.md), [latex-examples.md](./references/latex-examples.md) — design templates and examples
+- [examples.md](./references/examples.md) — agent workflows
+- [SKILL.md](./SKILL.md) — the skill file agents load
+
+## How the extras work
+
+- **Edits** go through the Jupyter real-time collaboration model when it is available, so open JupyterLab tabs update live. Otherwise they go through the Contents API. In local mode they write the `.ipynb` file directly.
+- **Cell history:** each tool call records the source of every cell, keyed by cell id. Edits made by jupyter-mcp-server or by a person in JupyterLab are picked up on the next extras call. `diff_cell` and `rollback_cell` work on that history.
+- **Dependencies** (`get_cell_dependencies`, `get_affected_cells`, `validate_notebook`, …) come from static analysis of each cell's Python code. That analysis understands `%`/`%%` magics, comprehensions and function scopes.
+- **Kernel inspection** (`list_kernel_variables`, `get_variable_info`, `get_cell_memory_usage`, `timeit_cell`, `profile_cell`, `debug_cell`) runs helper code inside the kernel through `user_expressions`. It adds no names to the user's namespace and no entries to the execution count or history.
+- **`debug_cell` takes a snapshot; it is not an interactive debugger.** It runs the cell once and returns the local variables at a breakpoint line, or at the line that raised.
+- **Runs** from `execute_cells`, `execute_section` and `check_reproducibility` are recorded with a `run_id`. `compare_cell_outputs` and `compare_with_baseline` compare outputs between runs, the current notebook and saved baselines.
+- **`check_reproducibility`** runs the notebook top to bottom in a new, separate kernel and compares every cell's outputs with the saved ones. It does not touch the notebook unless `update_notebook=true`.
+
+## Development
+
+```bash
+python -m venv .venv && .venv/bin/pip install -e ".[remote,test]" jupyterlab jupyter-collaboration pandas matplotlib
+.venv/bin/pytest                    # unit tests: real local kernels, no server needed
+.venv/bin/pytest -m integration     # starts JupyterLab and tests both the RTC and the Contents API path
+```
+
+## Security
+
+- **Arbitrary code runs in the kernel.** Agents can run any Python code with your user's permissions.
+- Review agent actions before you let them run.
+- Never put `JUPYTER_TOKEN` in logs or commits.
 
 ## Troubleshooting
 
-### Connection fails
-```bash
-# Test API manually
-curl -H "Authorization: token YOUR_TOKEN" http://localhost:8888/api
-```
-
-### Auto-save not working
-```bash
-# Check dependencies
-pip show jupyter-collaboration
-jupyter lab --version  # should be 4.4.1+
-```
-
-### Images not showing
-- Set `ALLOW_IMG_OUTPUT=true`
-- Use multimodal-capable LLM (Gemini 2.5 Pro, Claude with vision)
+- **Connection fails:** `curl -H "Authorization: token MY_TOKEN" http://localhost:8888/api`
+- **Edits do not appear live in JupyterLab:** check `pip show jupyter-collaboration`, then restart JupyterLab.
+- **"No running kernel":** open the notebook first with jupyter-mcp-server's `use_notebook`, or let an extras tool that runs code start one.
+- **Images are not shown:** use a client and model that support images. `get_cell_output` returns the PNG as MCP image content.
 
 ## Resources
 
-- [GitHub](https://github.com/datalayer/jupyter-mcp-server)
-- [Documentation](https://jupyter-mcp-server.datalayer.tech/)
-- [MCP Specification](https://modelcontextprotocol.io/)
-
----
-
-Made with ❤️ by Datalayer | Skill by OpenClaw
+- [jupyter-mcp-server](https://github.com/datalayer/jupyter-mcp-server) · [documentation](https://jupyter-mcp-server.datalayer.tech/)
+- [MCP specification](https://modelcontextprotocol.io/)
