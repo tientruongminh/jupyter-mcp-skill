@@ -1,6 +1,8 @@
 # Jupyter MCP Tools Reference
 
-Complete reference for all tools provided by jupyter-mcp-server.
+Reference for the tools of the upstream **jupyter-mcp-server** (datalayer; checked against 2.2.7, 19 tools). For the tools that jupyter-mcp-extras adds, see [advanced-features.md](./advanced-features.md) and [latex-pdf-extension.md](./latex-pdf-extension.md).
+
+In recent versions, cell tools also accept `cell_id` instead of `cell_index` (the id wins when both are given) and `notebook_name` to target one connected notebook. An id stays valid when cells are inserted above it; an index does not.
 
 ## File & Kernel Management
 
@@ -407,6 +409,22 @@ execute_code(code="!ls -la")
 ```
 
 ---
+
+### clear_cell_output
+
+Clear the outputs and execution count of one code cell without deleting it.
+
+**Parameters:**
+- `cell_index` (integer, optional): 0-based index. Omit when passing `cell_id`
+- `cell_id` (string, optional): Notebook cell id
+- `notebook_name` (string, optional): Target a specific connected notebook
+
+### use_notebook_by_name
+
+Switch the active notebook to one already connected with `use_notebook`.
+
+**Parameters:**
+- `notebook_name` (string, required): Name registered by `use_notebook`
 
 ## JupyterLab Integration Tools
 

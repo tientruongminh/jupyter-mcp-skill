@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-20
+
+### Added — `jupyter-mcp-extras`, a real MCP server
+
+Before 2.0, this repo only documented the extended and LaTeX tools; no server provided them. 2.0 implements them as the `jupyter-mcp-extras` MCP server (`src/jupyter_mcp_extras`). It runs next to the upstream jupyter-mcp-server.
+
+- **61 tools:** 48 notebook tools (the 41 from `advanced-features.md` plus `set_active_notebook`, `get_notebook_overview`, `get_variable_flow`, `remove_annotation`, `list_annotations`, `unflag_cell` and `list_runs`) and 13 LaTeX/PDF tools.
+- **Remote mode** (`JUPYTER_URL`): edits go through real-time collaboration when the server has it (open JupyterLab tabs update live), otherwise through the Contents API. Kernels are the server sessions bound to the notebook path, so jupyter-mcp-server and the extras share variables.
+- **Local mode** (no `JUPYTER_URL`): edits `.ipynb` files under `JUPYTER_MCP_EXTRAS_ROOT` and starts one local kernel per notebook.
+- **Kernel inspection, timing, memory, timeit, cProfile and snapshot debugging** run as helpers inside the kernel through `user_expressions`. They leave the user namespace and execution count unchanged.
+- **Persistent state:** cell edit history by cell id, recorded runs and named output baselines. `check_reproducibility` runs the notebook in a new, separate kernel.
+- **Transports:** stdio, sse and streamable-http. Works with mcp 1.x (FastMCP) and mcp 2.x (MCPServer).
+- **Tests:** unit tests on real kernels; integration tests that start JupyterLab and cover both the RTC and the Contents API path (`pytest -m integration`).
+
+### Changed
+- README, SKILL.md and the references now describe the two-server setup with accurate tool counts: 19 upstream + 61 extras.
+- `get_design_templates` is now `list_design_templates`.
+- `debug_cell` is documented as what it is: a snapshot of local variables at a breakpoint or at the failing line, not an interactive pdb session.
+
 ## [1.2.0] - 2026-06-15
 
 ### Added - Professional Design Templates 🎨

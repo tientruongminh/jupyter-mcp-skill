@@ -1,6 +1,16 @@
-# Jupyter MCP Server Skill
+---
+name: jupyter-mcp
+description: Read, edit, run, analyse, validate and export Jupyter notebooks through two MCP servers. Use the upstream jupyter-mcp-server for basic cell work and jupyter-mcp-extras for history, dependencies, batch runs, kernel inspection, reproducibility and LaTeX/PDF.
+---
 
-Control Jupyter Notebooks through Model Context Protocol (MCP) using the datalayer/jupyter-mcp-server.
+# Jupyter MCP Skill
+
+Control Jupyter notebooks through the Model Context Protocol (MCP) with two servers:
+
+- **`jupyter-mcp-server`** (datalayer, 19 tools): basic notebook and cell operations.
+- **`jupyter-mcp-extras`** (this repo, 61 tools): everything listed under "Extended tools" and "LaTeX & PDF" below.
+
+Tools marked *(extras)* come from jupyter-mcp-extras. The other tools come from jupyter-mcp-server. Both servers share the notebook's kernel.
 
 ## When to Use
 
@@ -26,16 +36,14 @@ Use this skill when:
 ## Architecture
 
 ```
-Agent (Cursor/Codex/Claude Code)
-    ↓
-MCP Client (spawned via sessions_spawn with runtime="acp")
-    ↓
-jupyter-mcp-server (via uvx)
-    ↓
-Jupyter Server API
-    ↓
-Notebook (.ipynb)
+Agent (Claude Code / Cursor / Codex)
+    ├── jupyter-mcp-server  ──┐
+    └── jupyter-mcp-extras  ──┴─→ Jupyter Server (Contents API, RTC, /api/sessions kernels)
+                                      ↓
+                                  Notebook (.ipynb) + one shared kernel per notebook
 ```
+
+jupyter-mcp-extras can also run without a Jupyter server. With `JUPYTER_URL` unset it edits `.ipynb` files under `JUPYTER_MCP_EXTRAS_ROOT` and starts a local kernel for each notebook.
 
 ## Setup Jupyter Server
 
@@ -59,7 +67,28 @@ This confirms real-time collaboration is working.
 
 ## MCP Server Configuration
 
-The server is run via `uvx jupyter-mcp-server@latest` with environment variables:
+Run both servers. Give them the same `JUPYTER_URL` and `JUPYTER_TOKEN`:
+
+```json
+{
+  "mcpServers": {
+    "jupyter": {
+      "command": "uvx",
+      "args": ["jupyter-mcp-server@latest"],
+      "env": {"JUPYTER_URL": "http://localhost:8888", "JUPYTER_TOKEN": "MY_TOKEN", "ALLOW_IMG_OUTPUT": "true"}
+    },
+    "jupyter-extras": {
+      "command": "uvx",
+      "args": ["--from", "jupyter-mcp-extras[remote] @ git+https://github.com/tientruongminh/jupyter-mcp-skill", "jupyter-mcp-extras"],
+      "env": {"JUPYTER_URL": "http://localhost:8888", "JUPYTER_TOKEN": "MY_TOKEN"}
+    }
+  }
+}
+```
+
+jupyter-mcp-extras also reads `JUPYTER_MCP_EXTRAS_ROOT`, `_RTC` (auto/on/off), `_KERNEL`, `_STATE_DIR` and `_MAX_OUTPUT_CHARS`. See README.md for details.
+
+jupyter-mcp-server uses these environment variables:
 
 ### Required Environment Variables
 
@@ -103,8 +132,16 @@ RUNTIME_TOKEN=token2                    # Separate runtime token (if different)
 - `execute_cell` — Execute cell with timeout, returns multimodal output
 - `insert_execute_code_cell` — Insert + execute in one step
 - `execute_code` — Execute code directly in kernel (supports magic commands)
+- `clear_cell_output` — Clear one cell's outputs
+- `use_notebook_by_name` — Switch the active notebook by name
 
-### Advanced Features (Extended)
+### Notebook context *(extras)*
+- `set_active_notebook` — Default notebook for extras tools that get no `path`
+- `get_notebook_overview` — Every cell with its type, first line, defined/used variables, error and timing
+
+### Extended tools *(extras)*
+
+Every extended tool takes an optional `path`. Cell indices are 0-based, as in jupyter-mcp-server.
 
 **Cell History & Tracking**
 - `diff_cell` — Compare cell versions and show edit history
@@ -114,6 +151,7 @@ RUNTIME_TOKEN=token2                    # Separate runtime token (if different)
 - `find_cells` — Search cells by pattern, type, errors, or outputs
 - `get_cell_dependencies` — Analyze variable dependencies between cells
 - `get_affected_cells` — Find cells affected by changes
+- `get_variable_flow` — Every cell that defines, mutates, uses or deletes a variable
 
 **Batch Operations**
 - `execute_cells` — Execute multiple cells in sequence
@@ -126,8 +164,11 @@ RUNTIME_TOKEN=token2                    # Separate runtime token (if different)
 **Annotations & Flags**
 - `annotate_cell` — Add notes/TODOs to cells
 - `get_cell_annotations` — Get cell annotations
+- `remove_annotation` — Delete one annotation
+- `list_annotations` — All annotations in the notebook, filterable by type
 - `flag_cell` — Mark cells for review
-- `list_flagged_cells` — List all flagged cells
+- `unflag_cell` — Clear a flag
+- `list_flagged_cells` — List all flagged cells, highest priority first
 
 **Execution Analytics**
 - `get_cell_execution_time` — Get cell execution duration
@@ -153,14 +194,15 @@ RUNTIME_TOKEN=token2                    # Separate runtime token (if different)
 **Validation & Testing**
 - `validate_notebook` — Check for errors, undefined vars, execution issues
 - `check_reproducibility` — Test if notebook runs cleanly from top to bottom
-- `compare_cell_outputs` — Compare outputs between runs
+- `compare_cell_outputs` — Compare outputs between runs (`run_id`, `"latest"`, `"current"`, `"baseline:<name>"`)
+- `list_runs` — Recorded runs and saved baselines
 - `save_cell_output_baseline` — Save output for regression testing
 - `compare_with_baseline` — Compare current output with baseline
 
 **Magic Commands**
 - `timeit_cell` — Execute cell with %%timeit
 - `profile_cell` — Execute cell with %%prun profiler
-- `debug_cell` — Execute cell in debug mode
+- `debug_cell` — Run the cell once and return a snapshot of local variables at a breakpoint line or at the line that raised (not an interactive debugger)
 
 **Refactoring**
 - `extract_to_function` — Extract cell code into reusable function
@@ -173,7 +215,7 @@ RUNTIME_TOKEN=token2                    # Separate runtime token (if different)
 - `execute_section` — Execute all cells in a section
 - `insert_section_header` — Insert markdown section header
 
-## LaTeX & PDF Export (NEW) 📄
+## LaTeX & PDF *(extras)*
 - `notebook_to_latex` — Convert notebook to LaTeX source
 - `notebook_to_pdf` — Direct notebook to PDF export
 - `compile_latex` — Compile .tex file to PDF
@@ -185,12 +227,11 @@ RUNTIME_TOKEN=token2                    # Separate runtime token (if different)
 - `pdf_merge` — Merge multiple PDFs
 - `pdf_extract_pages` — Extract pages from PDF
 - `pdf_metadata` — Get/set PDF metadata
-- `apply_design_template` — **NEW: Apply professional design templates** (beamer-semantic, ieee-paper, technical-report)
-- `get_design_templates` — **NEW: List available design templates**
+- `list_design_templates` — List the professional design templates
+- `apply_design_template` — Apply a design template (beamer-semantic, ieee-paper, technical-report, …)
 
-### JupyterLab Integration (when enabled)
-- `notebook_run-all-cells` — Execute all cells sequentially
-- `notebook_get-selected-cell` — Get currently selected cell info
+### JupyterLab integration (jupyter-mcp-server, only when it runs as a JupyterLab extension with jupyter-mcp-tools)
+- `notebook_run-all-cells`, `notebook_get-selected-cell`
 
 ## Prompts
 
@@ -199,9 +240,9 @@ RUNTIME_TOKEN=token2                    # Separate runtime token (if different)
 ## Tool Documentation
 
 - **Basic Tools:** See [tools.md](./references/tools.md) for complete API reference
-- **Advanced Features:** See [advanced-features.md](./references/advanced-features.md) for extended tools (40+ additional tools)
-- **LaTeX & PDF Export:** See [latex-pdf-extension.md](./references/latex-pdf-extension.md) for LaTeX/PDF tools (13 tools)
-- **LaTeX Design Guide:** See [latex-design-guide.md](./references/latex-design-guide.md) for professional typography & styling (NEW)
+- **Extended tools:** See [advanced-features.md](./references/advanced-features.md) for the 48 extras notebook tools
+- **LaTeX & PDF Export:** See [latex-pdf-extension.md](./references/latex-pdf-extension.md) for the 13 LaTeX/PDF tools
+- **LaTeX Design Guide:** See [latex-design-guide.md](./references/latex-design-guide.md) for typography and styling
 
 ## Usage Pattern
 
@@ -356,7 +397,5 @@ uvx jupyter-mcp-server@latest
 
 ---
 
-**Status:** Production-ready (73+ tools available)  
-**Maintainer:** Datalayer  
-**Extensions:** LaTeX/PDF Export (v1.2.0) + Professional Design Templates  
-**Last Updated:** 2026-06-15
+**Version:** 2.0.0 — 19 jupyter-mcp-server tools + 61 jupyter-mcp-extras tools
+**Last Updated:** 2026-12-20

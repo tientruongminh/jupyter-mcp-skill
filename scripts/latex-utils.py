@@ -1,440 +1,295 @@
 #!/usr/bin/env python3
-"""
-LaTeX/PDF utilities for Jupyter MCP skill
-Provides notebook conversion, LaTeX compilation, and PDF manipulation
+"""LaTeX/PDF command-line utilities for local files.
 
-Integrated design principles from:
-- beamer-slide: Typography rules, semantic colors, visual hierarchy
-- latex-writer: Professional templates (IEEE/ACM/moderncv)
-- latex-studio: Styled tables, fancy headers, color schemes
+A thin CLI over ``jupyter_mcp_extras.latex`` (the same code the MCP tools use).
+No pandoc needed. Engines: tectonic, xelatex, lualatex, pdflatex (auto = first found).
+
+Examples:
+  scripts/latex-utils.py to-latex analysis.ipynb --template report
+  scripts/latex-utils.py to-pdf analysis.ipynb -o out/analysis.pdf --engine tectonic
+  scripts/latex-utils.py compile paper.tex --runs 2
+  scripts/latex-utils.py validate paper.tex
+  scripts/latex-utils.py merge a.pdf b.pdf -o all.pdf --bookmarks "Part A" "Part B"
+  scripts/latex-utils.py extract all.pdf --pages 1-3,7 -o part.pdf
+  scripts/latex-utils.py metadata all.pdf --title "Report" --keywords a b
+  scripts/latex-utils.py templates
+  scripts/latex-utils.py create slides.tex --template beamer --title "Talk"
+  scripts/latex-utils.py design slides.tex beamer-semantic
 """
 
-import os
-import subprocess
+from __future__ import annotations
+
+import argparse
 import json
+import shutil
+import sys
+import tempfile
 from pathlib import Path
-from typing import Optional, List, Dict, Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 try:
     import nbformat
-    from nbconvert import LatexExporter, PDFExporter
-    from PyPDF2 import PdfMerger, PdfReader, PdfWriter
-except ImportError:
-    print("Missing dependencies. Run: pip install nbconvert pypdf2")
-    exit(1)
 
-# Design templates from integrated skills
-DESIGN_TEMPLATES = {
-    "beamer-semantic": {
-        "description": "Beamer presentation with semantic color system",
-        "colors": {
-            "positive": "0173B2",    # Blue - correct, advantage
-            "negative": "DE8F05",    # Orange - limitation, caution
-            "emphasis": "029E73",    # Green - highlight, key finding
-            "neutral": "888888",     # Gray - de-emphasized
-            "cbPurple": "CC78BC"     # Purple - additional accent
-        },
-        "rules": [
-            "Always 16:9 aspect ratio (aspectratio=169)",
-            "Always 10pt font (not 11pt/12pt)",
-            "Max 2 colored boxes per slide",
-            "Telegraphic style: keyword phrases, not full sentences",
-            "WCAG AA compliant: contrast ratio ≥ 4.5:1",
-            "Colorblind-safe: use blue+orange, not red+green"
-        ]
-    },
-    "ieee-paper": {
-        "description": "IEEE conference paper template",
-        "documentclass": "IEEEtran",
-        "packages": ["cite", "amsmath", "amssymb", "graphicx", "xcolor"]
-    },
-    "acm-paper": {
-        "description": "ACM conference paper template",
-        "documentclass": "acmart",
-        "packages": ["amsmath", "graphicx", "booktabs"]
-    },
-    "technical-report": {
-        "description": "Technical report with fancy headers (latex-studio)",
-        "colors": {
-            "primary": "1E3C72",     # Deep blue
-            "secondary": "646464"    # Neutral gray
-        },
-        "features": ["fancyhdr", "colored tables", "custom title page"]
-    },
-    "moderncv": {
-        "description": "Modern CV/Resume template (latex-writer)",
-        "styles": ["banking", "casual", "classic", "oldstyle"],
-        "colors": ["blue", "orange", "green", "red", "purple", "grey", "black"]
-    }
-}
+    from jupyter_mcp_extras import latex as L
+    from jupyter_mcp_extras.backend import ExtrasError
+except ImportError as exc:  # pragma: no cover
+    sys.exit(f"Missing dependency ({exc}). Install: pip install nbformat mistune pypdf")
+
+TEMPLATES = L.template_names()
+ENGINES = ["auto", *L.ENGINES]
 
 
-def notebook_to_latex(
-    notebook_path: str,
-    output_path: Optional[str] = None,
-    template: str = "article",
-    include_code: bool = True,
-    include_output: bool = True,
-    syntax_highlighting: bool = True
-) -> Dict[str, Any]:
-    """Convert Jupyter notebook to LaTeX."""
-    
-    nb_path = Path(notebook_path)
-    if not nb_path.exists():
-        return {"success": False, "error": f"Notebook not found: {notebook_path}"}
-    
-    if output_path is None:
-        output_path = nb_path.with_suffix('.tex')
-    
+def emit(obj: dict) -> None:
+    print(json.dumps(obj, indent=2, ensure_ascii=False, default=str))
+
+
+def _convert(args: argparse.Namespace, tex_path: Path, engine: str) -> dict:
+    nb_path = Path(args.notebook)
+    nb = nbformat.read(nb_path, as_version=4)
+
+    def loader(url: str) -> bytes | None:
+        p = (nb_path.parent / url).resolve()
+        return p.read_bytes() if p.is_file() else None
+
+    return L.notebook_to_latex(
+        nb,
+        template=args.template,
+        include_code=not args.no_code,
+        include_output=not args.no_output,
+        syntax_highlighting=not args.no_highlight,
+        engine=engine,
+        title=args.title,
+        author=args.author,
+        paper_size=args.paper_size,
+        assets_dir=f"{tex_path.stem}_files",
+        image_loader=loader,
+    )
+
+
+def _write(tex_path: Path, result: dict) -> None:
+    tex_path.parent.mkdir(parents=True, exist_ok=True)
+    tex_path.write_text(result["tex"], encoding="utf-8")
+    for rel, data in result["assets"].items():
+        target = tex_path.parent / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+
+
+def cmd_to_latex(args: argparse.Namespace) -> int:
+    tex_path = Path(args.output or Path(args.notebook).with_suffix(".tex"))
+    result = _convert(args, tex_path, L.preamble_engine(args.engine))
+    _write(tex_path, result)
+    emit({
+        "success": True,
+        "latex_path": str(tex_path),
+        "lines": result["tex"].count("\n") + 1,
+        "sections": [s["title"] for s in result["sections"]],
+        "assets": sorted(result["assets"]),
+        "warnings": result["warnings"],
+    })
+    return 0
+
+
+def cmd_to_pdf(args: argparse.Namespace) -> int:
+    engine = L.find_engine(args.engine)
+    pdf_path = Path(args.output or Path(args.notebook).with_suffix(".pdf"))
+    tex_path = pdf_path.with_suffix(".tex")
+    result = _convert(args, tex_path, engine)
+    with tempfile.TemporaryDirectory(prefix="latex-utils-") as tmp:
+        work = Path(tmp)
+        _write(work / tex_path.name, result)
+        compiled = L.compile_tex(work, tex_path.name, engine=engine, runs=2, timeout=args.timeout)
+    if args.keep_tex or not compiled["success"]:
+        _write(tex_path, result)
+    if not compiled["success"]:
+        emit({"success": False, "tex_path": str(tex_path), "errors": compiled["errors"],
+              "missing_packages": compiled["missing_packages"], "log_tail": compiled["log_tail"]})
+        return 1
+    pdf_path.parent.mkdir(parents=True, exist_ok=True)
+    pdf_path.write_bytes(compiled["pdf"])
+    emit({
+        "success": True,
+        "pdf_path": str(pdf_path),
+        "size_kb": round(len(compiled["pdf"]) / 1024, 1),
+        "pages": compiled["pages"],
+        "engine": compiled["engine"],
+        "compile_time_ms": compiled["compile_time_ms"],
+        "warnings": compiled["warnings"][:20] + result["warnings"],
+    })
+    return 0
+
+
+def cmd_compile(args: argparse.Namespace) -> int:
+    tex = Path(args.tex).resolve()
+    if not tex.is_file():
+        raise ExtrasError(f"File not found: {args.tex}")
+    out_dir = Path(args.output_dir).resolve() if args.output_dir else tex.parent
+    with tempfile.TemporaryDirectory(prefix="latex-utils-") as tmp:
+        work = Path(tmp) / "src"
+        shutil.copytree(tex.parent, work, ignore=shutil.ignore_patterns(".*", "__pycache__", "node_modules"))
+        compiled = L.compile_tex(work, tex.name, engine=args.engine, runs=args.runs, timeout=args.timeout)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    if args.keep_aux:
+        for name, data in compiled.get("aux_files", {}).items():
+            (out_dir / name).write_bytes(data)
+    if not compiled["success"]:
+        emit({"success": False, "errors": compiled["errors"], "warnings": compiled["warnings"],
+              "missing_packages": compiled["missing_packages"], "log_tail": compiled["log_tail"]})
+        return 1
+    pdf = out_dir / f"{tex.stem}.pdf"
+    pdf.write_bytes(compiled["pdf"])
+    emit({"success": True, "pdf_path": str(pdf), "size_kb": round(len(compiled["pdf"]) / 1024, 1),
+          "pages": compiled["pages"], "engine": compiled["engine"], "warnings": compiled["warnings"],
+          "compile_time_ms": compiled["compile_time_ms"]})
+    return 0
+
+
+def cmd_validate(args: argparse.Namespace) -> int:
+    result = L.validate_latex(Path(args.tex).read_text(encoding="utf-8"))
+    emit(result)
+    return 0 if result["valid"] else 1
+
+
+def cmd_merge(args: argparse.Namespace) -> int:
+    data, pages = L.pdf_merge([Path(p).read_bytes() for p in args.pdfs], args.bookmarks)
+    Path(args.output).write_bytes(data)
+    emit({"success": True, "output_path": args.output, "total_pages": pages, "size_kb": round(len(data) / 1024, 1)})
+    return 0
+
+
+def cmd_extract(args: argparse.Namespace) -> int:
+    data, selected = L.pdf_extract(Path(args.pdf).read_bytes(), args.pages)
+    Path(args.output).write_bytes(data)
+    emit({"success": True, "output_path": args.output, "pages_extracted": len(selected), "pages": selected})
+    return 0
+
+
+def cmd_metadata(args: argparse.Namespace) -> int:
+    path = Path(args.pdf)
+    data = path.read_bytes()
+    if any(v is not None for v in (args.title, args.author, args.subject, args.keywords)):
+        data = L.pdf_set_metadata(data, args.title, args.author, args.subject, args.keywords)
+        path.write_bytes(data)
+    emit(L.pdf_info(data))
+    return 0
+
+
+def cmd_templates(args: argparse.Namespace) -> int:
+    emit(L.list_design_templates())
+    return 0
+
+
+def cmd_create(args: argparse.Namespace) -> int:
+    out = Path(args.output)
+    if out.exists() and not args.overwrite:
+        raise ExtrasError(f"{out} already exists (use --overwrite)")
+    src = L.create(args.template, args.title, args.author, args.packages, L.preamble_engine(args.engine))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(src, encoding="utf-8")
+    emit({"success": True, "tex_path": str(out), "template_used": args.template, "lines": src.count("\n") + 1})
+    return 0
+
+
+def cmd_design(args: argparse.Namespace) -> int:
+    path = Path(args.tex)
+    options = json.loads(args.options) if args.options else {}
+    source = path.read_text(encoding="utf-8")
+    new, info = L.apply_design_template(source, args.template, options)
+    if new != source:
+        path.write_text(new, encoding="utf-8")
+    emit({"success": True, "tex_path": str(path), "changed": new != source, **info})
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    def notebook_args(sp: argparse.ArgumentParser) -> None:
+        sp.add_argument("notebook")
+        sp.add_argument("-o", "--output")
+        sp.add_argument("--template", default="article", choices=[t for t in TEMPLATES if t != "moderncv"])
+        sp.add_argument("--engine", default="auto", choices=ENGINES)
+        sp.add_argument("--title")
+        sp.add_argument("--author")
+        sp.add_argument("--paper-size", default="a4", choices=["a4", "letter", "a5", "legal"])
+        sp.add_argument("--no-code", action="store_true", help="omit code cells")
+        sp.add_argument("--no-output", action="store_true", help="omit cell outputs")
+        sp.add_argument("--no-highlight", action="store_true", help="no syntax colouring")
+
+    sp = sub.add_parser("to-latex", help="notebook -> .tex")
+    notebook_args(sp)
+    sp.set_defaults(func=cmd_to_latex)
+
+    sp = sub.add_parser("to-pdf", help="notebook -> PDF")
+    notebook_args(sp)
+    sp.add_argument("--keep-tex", action="store_true")
+    sp.add_argument("--timeout", type=int, default=180)
+    sp.set_defaults(func=cmd_to_pdf)
+
+    sp = sub.add_parser("compile", help=".tex -> PDF")
+    sp.add_argument("tex")
+    sp.add_argument("--output-dir")
+    sp.add_argument("--engine", default="auto", choices=ENGINES)
+    sp.add_argument("--runs", type=int, default=2)
+    sp.add_argument("--timeout", type=int, default=180)
+    sp.add_argument("--keep-aux", action="store_true", help="copy .log/.aux next to the PDF")
+    sp.set_defaults(func=cmd_compile)
+
+    sp = sub.add_parser("validate", help="static checks of a .tex file")
+    sp.add_argument("tex")
+    sp.set_defaults(func=cmd_validate)
+
+    sp = sub.add_parser("merge", help="merge PDFs")
+    sp.add_argument("pdfs", nargs="+")
+    sp.add_argument("-o", "--output", required=True)
+    sp.add_argument("--bookmarks", nargs="*")
+    sp.set_defaults(func=cmd_merge)
+
+    sp = sub.add_parser("extract", help="extract pages into a new PDF")
+    sp.add_argument("pdf")
+    sp.add_argument("--pages", required=True, help='e.g. "1-3,7,-1"')
+    sp.add_argument("-o", "--output", required=True)
+    sp.set_defaults(func=cmd_extract)
+
+    sp = sub.add_parser("metadata", help="read (or set) PDF metadata")
+    sp.add_argument("pdf")
+    sp.add_argument("--title")
+    sp.add_argument("--author")
+    sp.add_argument("--subject")
+    sp.add_argument("--keywords", nargs="*")
+    sp.set_defaults(func=cmd_metadata)
+
+    sp = sub.add_parser("templates", help="list design templates")
+    sp.set_defaults(func=cmd_templates)
+
+    sp = sub.add_parser("create", help="new .tex from a template")
+    sp.add_argument("output")
+    sp.add_argument("--template", default="article", choices=TEMPLATES)
+    sp.add_argument("--title")
+    sp.add_argument("--author")
+    sp.add_argument("--packages", nargs="*")
+    sp.add_argument("--engine", default="auto", choices=ENGINES)
+    sp.add_argument("--overwrite", action="store_true")
+    sp.set_defaults(func=cmd_create)
+
+    sp = sub.add_parser("design", help="apply a design template to a .tex file")
+    sp.add_argument("tex")
+    sp.add_argument("template", choices=sorted(L.DESIGN_TEMPLATES))
+    sp.add_argument("--options", help='JSON, e.g. \'{"colors": {"primary": "112233"}}\'')
+    sp.set_defaults(func=cmd_design)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
     try:
-        exporter = LatexExporter()
-        exporter.template_name = template
-        
-        with open(nb_path, 'r') as f:
-            notebook = nbformat.read(f, as_version=4)
-        
-        (body, resources) = exporter.from_notebook_node(notebook)
-        
-        with open(output_path, 'w') as f:
-            f.write(body)
-        
-        lines = body.count('\n')
-        
-        return {
-            "success": True,
-            "latex_path": str(output_path),
-            "lines": lines,
-            "template": template
-        }
-    
-    except Exception as e:
-        return {"success": False, "error": str(e)}
-
-
-def compile_latex(
-    tex_path: str,
-    output_dir: Optional[str] = None,
-    engine: str = "pdflatex",
-    clean_aux: bool = True,
-    runs: int = 2
-) -> Dict[str, Any]:
-    """Compile LaTeX file to PDF."""
-    
-    tex_file = Path(tex_path)
-    if not tex_file.exists():
-        return {"success": False, "error": f"LaTeX file not found: {tex_path}"}
-    
-    if output_dir is None:
-        output_dir = tex_file.parent
-    
-    output_dir = Path(output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
-    
-    try:
-        import time
-        start_time = time.time()
-        
-        # Run compilation
-        for i in range(runs):
-            result = subprocess.run(
-                [engine, '-interaction=nonstopmode', f'-output-directory={output_dir}', str(tex_file)],
-                capture_output=True,
-                text=True,
-                timeout=30
-            )
-        
-        compile_time_ms = int((time.time() - start_time) * 1000)
-        
-        pdf_path = output_dir / tex_file.with_suffix('.pdf').name
-        
-        if not pdf_path.exists():
-            return {
-                "success": False,
-                "error": "PDF not generated",
-                "log": result.stderr
-            }
-        
-        # Clean auxiliary files
-        if clean_aux:
-            for ext in ['.aux', '.log', '.out', '.toc', '.nav', '.snm']:
-                aux_file = output_dir / tex_file.with_suffix(ext).name
-                if aux_file.exists():
-                    aux_file.unlink()
-        
-        size_kb = pdf_path.stat().st_size // 1024
-        
-        return {
-            "success": True,
-            "pdf_path": str(pdf_path),
-            "size_kb": size_kb,
-            "compile_time_ms": compile_time_ms,
-            "warnings": [],
-            "errors": []
-        }
-    
-    except subprocess.TimeoutExpired:
-        return {"success": False, "error": "Compilation timeout (30s)"}
-    except Exception as e:
-        return {"success": False, "error": str(e)}
-
-
-def notebook_to_pdf(
-    notebook_path: str,
-    output_path: Optional[str] = None,
-    template: str = "article",
-    engine: str = "pdflatex"
-) -> Dict[str, Any]:
-    """Convert notebook directly to PDF (one-step)."""
-    
-    # First convert to LaTeX
-    latex_result = notebook_to_latex(notebook_path, template=template)
-    
-    if not latex_result["success"]:
-        return latex_result
-    
-    tex_path = latex_result["latex_path"]
-    
-    # Then compile to PDF
-    pdf_result = compile_latex(tex_path, engine=engine)
-    
-    if pdf_result["success"] and output_path:
-        # Move to desired output path
-        import shutil
-        shutil.move(pdf_result["pdf_path"], output_path)
-        pdf_result["pdf_path"] = output_path
-    
-    # Clean up intermediate .tex file
-    Path(tex_path).unlink(missing_ok=True)
-    
-    return pdf_result
-
-
-def pdf_merge(
-    pdf_paths: List[str],
-    output_path: str,
-    bookmarks: Optional[List[str]] = None
-) -> Dict[str, Any]:
-    """Merge multiple PDFs into one."""
-    
-    try:
-        merger = PdfMerger()
-        total_pages = 0
-        
-        for i, pdf_path in enumerate(pdf_paths):
-            if not Path(pdf_path).exists():
-                return {"success": False, "error": f"PDF not found: {pdf_path}"}
-            
-            bookmark = bookmarks[i] if bookmarks and i < len(bookmarks) else None
-            merger.append(pdf_path, bookmark=bookmark)
-            
-            reader = PdfReader(pdf_path)
-            total_pages += len(reader.pages)
-        
-        merger.write(output_path)
-        merger.close()
-        
-        size_kb = Path(output_path).stat().st_size // 1024
-        
-        return {
-            "success": True,
-            "output_path": output_path,
-            "total_pages": total_pages,
-            "size_kb": size_kb
-        }
-    
-    except Exception as e:
-        return {"success": False, "error": str(e)}
-
-
-def pdf_metadata(pdf_path: str, **kwargs) -> Dict[str, Any]:
-    """Get or set PDF metadata."""
-    
-    if not Path(pdf_path).exists():
-        return {"error": f"PDF not found: {pdf_path}"}
-    
-    try:
-        reader = PdfReader(pdf_path)
-        
-        # If kwargs provided, set metadata
-        if kwargs:
-            writer = PdfWriter()
-            for page in reader.pages:
-                writer.add_page(page)
-            
-            # Update metadata
-            metadata = {
-                '/Title': kwargs.get('title', ''),
-                '/Author': kwargs.get('author', ''),
-                '/Subject': kwargs.get('subject', ''),
-                '/Keywords': kwargs.get('keywords', '')
-            }
-            writer.add_metadata(metadata)
-            
-            with open(pdf_path, 'wb') as f:
-                writer.write(f)
-            
-            return {"success": True, "message": "Metadata updated"}
-        
-        # Otherwise get metadata
-        metadata = reader.metadata
-        
-        return {
-            "title": metadata.get('/Title', ''),
-            "author": metadata.get('/Author', ''),
-            "subject": metadata.get('/Subject', ''),
-            "keywords": metadata.get('/Keywords', ''),
-            "pages": len(reader.pages),
-            "size_kb": Path(pdf_path).stat().st_size // 1024
-        }
-    
-    except Exception as e:
-        return {"error": str(e)}
-
-def apply_design_template(
-    tex_path: str,
-    template_name: str = "beamer-semantic",
-    custom_colors: Optional[Dict[str, str]] = None
-) -> Dict[str, Any]:
-    """Apply professional design template to LaTeX document.
-    
-    Args:
-        tex_path: Path to .tex file
-        template_name: Design template (beamer-semantic, ieee-paper, technical-report)
-        custom_colors: Optional custom color overrides {"primary": "FF0000", ...}
-    
-    Returns:
-        Success status and applied template info
-    """
-    
-    tex_file = Path(tex_path)
-    if not tex_file.exists():
-        return {"success": False, "error": f"LaTeX file not found: {tex_path}"}
-    
-    if template_name not in DESIGN_TEMPLATES:
-        return {
-            "success": False,
-            "error": f"Unknown template: {template_name}",
-            "available": list(DESIGN_TEMPLATES.keys())
-        }
-    
-    template = DESIGN_TEMPLATES[template_name]
-    
-    try:
-        with open(tex_file, 'r') as f:
-            content = f.read()
-        
-        # Apply template-specific enhancements
-        if template_name == "beamer-semantic":
-            colors = custom_colors or template["colors"]
-            
-            # Insert semantic color definitions after \begin{document}
-            color_defs = "\n% Semantic colors (beamer-slide standard)\n"
-            for name, hex_val in colors.items():
-                color_defs += f"\\definecolor{{{name}}}{{HTML}}{{{hex_val}}}\n"
-            
-            color_defs += "\n% Convenience macros\n"
-            color_defs += "\\newcommand{\\pos}[1]{\\textcolor{positive}{#1}}\n"
-            color_defs += "\\newcommand{\\con}[1]{\\textcolor{negative}{#1}}\n"
-            color_defs += "\\newcommand{\\HL}[1]{\\textcolor{emphasis}{#1}}\n"
-            
-            # Insert before \begin{document}
-            if "\\begin{document}" in content:
-                content = content.replace("\\begin{document}", color_defs + "\\begin{document}")
-            
-        elif template_name == "technical-report":
-            colors = custom_colors or template["colors"]
-            
-            # Insert fancy header and color definitions
-            preamble = "\n% Technical report styling (latex-studio)\n"
-            preamble += "\\usepackage{fancyhdr}\n"
-            preamble += "\\usepackage{xcolor}\n"
-            preamble += "\\usepackage{colortbl}\n\n"
-            
-            for name, hex_val in colors.items():
-                preamble += f"\\definecolor{{{name}}}{{HTML}}{{{hex_val}}}\n"
-            
-            preamble += "\n\\pagestyle{fancy}\n"
-            preamble += "\\fancyhf{}\n"
-            preamble += "\\fancyhead[L]{\\small\\color{secondary}Document Title}\n"
-            preamble += "\\fancyfoot[C]{\\thepage}\n"
-            
-            if "\\begin{document}" in content:
-                content = content.replace("\\begin{document}", preamble + "\\begin{document}")
-        
-        # Write back
-        with open(tex_file, 'w') as f:
-            f.write(content)
-        
-        return {
-            "success": True,
-            "template": template_name,
-            "description": template["description"],
-            "colors_applied": custom_colors or template.get("colors", {}),
-            "rules": template.get("rules", [])
-        }
-    
-    except Exception as e:
-        return {"success": False, "error": str(e)}
-
-def get_design_templates() -> Dict[str, Any]:
-    """Get available design templates."""
-    return {
-        "templates": DESIGN_TEMPLATES,
-        "count": len(DESIGN_TEMPLATES)
-    }
+        return args.func(args)
+    except (ExtrasError, OSError, ValueError) as exc:
+        emit({"success": False, "error": str(exc)})
+        return 2
 
 
 if __name__ == "__main__":
-    import sys
-    
-    if len(sys.argv) < 2:
-        print("Usage: latex-utils.py <command> <args...>")
-        print("Commands:")
-        print("  notebook_to_latex <notebook.ipynb> [output.tex]")
-        print("  compile_latex <file.tex> [engine]")
-        print("  notebook_to_pdf <notebook.ipynb> [output.pdf]")
-        print("  pdf_merge <out.pdf> <pdf1> <pdf2> ...")
-        print("  pdf_metadata <file.pdf>")
-        print("  apply_design <file.tex> [template_name]")
-        print("  list_templates")
-        sys.exit(1)
-    
-    command = sys.argv[1]
-    
-    if command == "notebook_to_latex":
-        output = sys.argv[3] if len(sys.argv) > 3 else None
-        result = notebook_to_latex(sys.argv[2], output_path=output)
-        print(json.dumps(result, indent=2))
-    
-    elif command == "compile_latex":
-        engine = sys.argv[3] if len(sys.argv) > 3 else "pdflatex"
-        result = compile_latex(sys.argv[2], engine=engine)
-        print(json.dumps(result, indent=2))
-    
-    elif command == "notebook_to_pdf":
-        output = sys.argv[3] if len(sys.argv) > 3 else None
-        result = notebook_to_pdf(sys.argv[2], output_path=output)
-        print(json.dumps(result, indent=2))
-    
-    elif command == "pdf_merge":
-        output = sys.argv[2]
-        pdfs = sys.argv[3:]
-        result = pdf_merge(pdfs, output)
-        print(json.dumps(result, indent=2))
-    
-    elif command == "pdf_metadata":
-        result = pdf_metadata(sys.argv[2])
-        print(json.dumps(result, indent=2))
-    
-    elif command == "apply_design":
-        template = sys.argv[3] if len(sys.argv) > 3 else "beamer-semantic"
-        result = apply_design_template(sys.argv[2], template_name=template)
-        print(json.dumps(result, indent=2))
-    
-    elif command == "list_templates":
-        result = get_design_templates()
-        print(json.dumps(result, indent=2))
-    
-    else:
-        print(f"Unknown command: {command}")
-        sys.exit(1)
+    sys.exit(main())

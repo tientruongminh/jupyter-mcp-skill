@@ -1,0 +1,41 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "jupyter-mcp-extras"
+version = "2.0.0"
+description = "Advanced notebook, kernel-inspection and LaTeX/PDF tools that complement jupyter-mcp-server"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = [
+  "mcp>=1.6",
+  "nbformat>=5.7",
+  "nbconvert>=7",
+  "jupyter_client>=8",
+  "ipykernel>=6",
+  "ipython>=8",
+  "requests>=2.28",
+  "pypdf>=4",
+  "mistune>=3",
+]
+
+[project.optional-dependencies]
+remote = ["jupyter-kernel-client>=0.7", "jupyter-nbmodel-client>=0.13"]
+test = ["pytest>=8", "pandas", "matplotlib", "jupyterlab>=4", "jupyter-collaboration>=4",
+        "jupyter-kernel-client>=0.7", "jupyter-nbmodel-client>=0.13"]
+
+[project.scripts]
+jupyter-mcp-extras = "jupyter_mcp_extras.server:main"
+
+[project.urls]
+Homepage = "https://github.com/tientruongminh/jupyter-mcp-skill"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jupyter_mcp_extras"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: needs a running JupyterLab started by the test"]
+addopts = "-m 'not integration'"

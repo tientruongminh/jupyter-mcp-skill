@@ -1,6 +1,14 @@
-# Advanced Notebook Interaction Features
+# jupyter-mcp-extras — Notebook Tools
 
-Extended features for deep notebook interaction beyond basic CRUD operations.
+These 48 tools come from the **jupyter-mcp-extras** MCP server in this repo (`src/jupyter_mcp_extras`). The LaTeX/PDF tools are in [latex-pdf-extension.md](./latex-pdf-extension.md). Run the server next to the upstream jupyter-mcp-server; see the README for configuration.
+
+General rules:
+
+- Every tool takes an optional `path`. Without it, the notebook from `set_active_notebook` is used, then `DOCUMENT_ID`.
+- Cell indices are 0-based. Errors such as a bad index, a missing notebook or a non-Python kernel come back as MCP tool errors with a clear message.
+- Examples below are shaped like real results. Exact values depend on your notebook.
+- **History** is recorded by the extras server, keyed by cell id, each time one of its tools touches the notebook. Edits made elsewhere (jupyter-mcp-server, JupyterLab) appear as a new version on the next call. Up to 50 versions are kept per cell.
+- **Runs** started by `execute_cells`, `execute_section` and `check_reproducibility` are stored with a `run_id`. The last 20 are kept per notebook.
 
 ## 1. Cell Diff & History
 
@@ -66,6 +74,9 @@ Search cells by content, type, or output characteristics.
 - `has_output_type` (string, optional): "image/png", "text/html", etc.
 - `variable_name` (string, optional): Find cells that define/use this variable
 - `path` (string, optional): Notebook path
+- `flagged` (boolean, optional): Only flagged (true) or unflagged (false) cells
+- `annotation_type` (string, optional): Only cells with an annotation of this type
+- `ignore_case` (boolean, optional): Case-insensitive `pattern`. Default: false
 
 **Returns:**
 ```json
@@ -142,6 +153,7 @@ Find which cells would be affected if a cell changes.
 **Parameters:**
 - `index` (integer, required): Cell index
 - `path` (string, optional): Notebook path
+- `transitive` (boolean, optional): Also follow downstream cells of downstream cells. Default: true
 
 **Returns:**
 ```json
@@ -208,6 +220,7 @@ Edit multiple cells at once.
 - `edits` (array[object], required): Array of edit operations
   - Each edit: `{"index": int, "find": str, "replace": str}`
 - `path` (string, optional): Notebook path
+- `dry_run` (boolean, optional): Validate and return the new sources without writing. Default: false. Edits are atomic: if one fails, none is applied
 
 **Returns:**
 ```json
@@ -242,6 +255,8 @@ Get specific output types from a cell.
 - `output_type` (string, required): "image/png", "text/html", "stream", "execute_result"
 - `stream_name` (string, optional): For output_type="stream": "stdout" or "stderr"
 - `path` (string, optional): Notebook path
+- `max_chars` (integer, optional): Truncate text outputs to this size
+- `inline_image` (boolean, optional): Return images as MCP image content. Default: true
 
 **Returns:**
 ```json
@@ -264,6 +279,8 @@ Extract pandas DataFrame from cell output.
 - `index` (integer, required): Cell index
 - `format` (string, optional): "json", "csv", "html". Default: "json"
 - `path` (string, optional): Notebook path
+- `var_name` (string, optional): Read the DataFrame from the kernel instead of parsing the HTML output (exact dtypes)
+- `max_rows` (integer, optional): Row limit. Default: 100
 
 **Returns:**
 ```json
@@ -363,6 +380,7 @@ Get all flagged cells in a notebook.
 
 **Parameters:**
 - `path` (string, optional): Notebook path
+- `priority` (string, optional): Only flags with this priority
 
 **Returns:**
 ```json
@@ -436,6 +454,8 @@ Get memory usage of a cell.
 **Parameters:**
 - `index` (integer, required): Cell index
 - `path` (string, optional): Notebook path
+- `measure` (boolean, optional): Re-run the cell under tracemalloc to measure the allocation peak (side effects run again). Default: false
+- `timeout` (integer, optional): Seconds for the measurement run
 
 **Returns:**
 ```json
@@ -479,6 +499,7 @@ Insert cell before visualization cells.
 **Parameters:**
 - `source` (string, required): Cell content
 - `path` (string, optional): Notebook path
+- `cell_type` (string, optional): `code` or `markdown`. Default: code
 
 **Returns:**
 ```json
@@ -496,6 +517,7 @@ Add cell to clean up temporary variables.
 **Parameters:**
 - `variables` (array[string], optional): Variables to delete. Auto-detect if omitted.
 - `path` (string, optional): Notebook path
+- `index` (integer, optional): Insert position. Default: end of notebook
 
 **Returns:**
 ```json
@@ -540,6 +562,7 @@ Insert cell with plotting code.
 - `plot_type` (string, optional): "line", "bar", "scatter". Default: "line"
 - `index` (integer, required): Position to insert
 - `path` (string, optional): Notebook path
+- `title` (string, optional): Plot title
 
 **Returns:**
 ```json
@@ -558,6 +581,7 @@ Wrap a cell in try/except error handling.
 - `target_index` (integer, required): Cell to wrap
 - `error_message` (string, optional): Custom error message
 - `path` (string, optional): Notebook path
+- `reraise` (boolean, optional): Re-raise after printing the message. Default: false
 
 **Returns:**
 ```json
@@ -580,6 +604,8 @@ List all variables in the kernel namespace.
 **Parameters:**
 - `filter_type` (string, optional): "user" (user-defined only) or "all". Default: "user"
 - `path` (string, optional): Notebook path
+- `sort_by` (string, optional): `name` or `size`. Default: name
+- `limit` (integer, optional): Maximum variables returned
 
 **Returns:**
 ```json
@@ -655,6 +681,7 @@ Check for undefined/defined variables in a cell.
 **Parameters:**
 - `index` (integer, required): Cell index
 - `path` (string, optional): Notebook path
+- `check_kernel` (boolean, optional): Also check which undefined names exist in the running kernel. Default: true
 
 **Returns:**
 ```json
@@ -679,6 +706,7 @@ Check notebook health and common issues.
 
 **Parameters:**
 - `path` (string, optional): Notebook path
+- `large_output_chars` (integer, optional): Output size above which a `large_output` issue is reported
 
 **Returns:**
 ```json
@@ -720,6 +748,9 @@ Test if notebook runs cleanly from top to bottom.
 **Parameters:**
 - `timeout` (integer, optional): Total timeout in seconds. Default: 300
 - `path` (string, optional): Notebook path
+- `cell_timeout` (integer, optional): Per-cell timeout in seconds
+- `ignore_images` (boolean, optional): Leave image outputs out of the comparison. Default: false
+- `update_notebook` (boolean, optional): Write the fresh outputs into the notebook. Default: false. Runs in a new, separate kernel; the notebook's own kernel is not touched
 
 **Returns:**
 ```json
@@ -827,6 +858,7 @@ Execute cell with %%timeit magic.
 - `number` (integer, optional): Number of runs. Default: 7
 - `repeat` (integer, optional): Number of repeats. Default: 3
 - `path` (string, optional): Notebook path
+- `timeout` (integer, optional): Seconds before the kernel is interrupted
 
 **Returns:**
 ```json
@@ -847,6 +879,7 @@ Execute cell with %%prun profiler.
 - `sort_by` (string, optional): "time", "cumulative", "calls". Default: "time"
 - `top` (integer, optional): Number of results. Default: 10
 - `path` (string, optional): Notebook path
+- `timeout` (integer, optional): Seconds before the kernel is interrupted
 
 **Returns:**
 ```json
@@ -871,6 +904,8 @@ Execute cell in debug mode.
 - `index` (integer, required): Cell index
 - `breakpoint_line` (integer, optional): Line to break at
 - `path` (string, optional): Notebook path
+- `condition` (string, optional): Python expression; only capture breakpoint hits where it is true
+- `timeout` (integer, optional): Seconds before the kernel is interrupted. Note: this is a snapshot debugger, not an interactive pdb session. The cell runs to completion; up to 5 breakpoint hits and the locals at a raising line are returned
 
 **Returns:**
 ```json
@@ -899,6 +934,7 @@ Extract cell code into a reusable function.
 - `params` (array[string], optional): Function parameters (auto-detect if omitted)
 - `return_vars` (array[string], optional): Return variables (auto-detect if omitted)
 - `path` (string, optional): Notebook path
+- `docstring` (string, optional): Docstring for the new function
 
 **Returns:**
 ```json
@@ -919,6 +955,7 @@ Merge multiple consecutive cells into one.
 - `indices` (array[integer], required): Cell indices to merge
 - `separator` (string, optional): Code separator. Default: "\n\n"
 - `path` (string, optional): Notebook path
+- `add_markers` (boolean, optional): Put a comment marking each original cell. Default: false
 
 **Returns:**
 ```json
@@ -992,6 +1029,7 @@ Get all cells belonging to a section.
 **Parameters:**
 - `section` (string, required): Section title
 - `path` (string, optional): Notebook path
+- `include_subsections` (boolean, optional): Include cells of nested sections. Default: true
 
 **Returns:**
 ```json
@@ -1011,6 +1049,8 @@ Execute all cells in a section.
 - `section` (string, required): Section title
 - `timeout` (integer, optional): Timeout per cell. Default: 30
 - `path` (string, optional): Notebook path
+- `include_subsections` (boolean, optional): Default: true
+- `stop_on_error` (boolean, optional): Default: true
 
 **Returns:**
 ```json
@@ -1152,3 +1192,16 @@ for section in ["Data Loading", "Feature Engineering"]:
 8. **Extract functions** for repeated code patterns
 9. **Check reproducibility** before sharing notebooks
 10. **Monitor memory** with get_cell_memory_usage for large datasets
+
+
+## 16. Tools added in 2.0
+
+| Tool | Parameters | Returns |
+|------|------------|---------|
+| `set_active_notebook` | `path` | The notebook extras tools use when no `path` is given |
+| `get_notebook_overview` | `path` | Every cell: type, first line, defined/used variables, error, execution time |
+| `get_variable_flow` | `variable_name`, `path` | Ordered events (`defines`, `mutates`, `uses`, `deletes`) per cell |
+| `remove_annotation` | `index`, `annotation_id`, `path` | The removed annotation |
+| `list_annotations` | `type`, `path` | All annotations in the notebook |
+| `unflag_cell` | `index`, `path` | Whether a flag was removed |
+| `list_runs` | `path` | Recorded runs (id, tool, time, status) and saved baselines |
